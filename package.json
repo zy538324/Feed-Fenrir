@@ -1,8 +1,10 @@
 {
   "name": "newsfeed",
   "version": "1.0.0",
+  "type": "module",
   "description": "UK & World news aggregator with PostgreSQL persistence and background refresh",
   "main": "src/server.js",
+  "engines": { "node": ">=18.0.0" },
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
@@ -13,6 +15,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "node-cron": "^3.0.3",
+    "node-fetch": "^3.3.2",
     "pg": "^8.11.5",
     "rss-parser": "^3.13.0"
   },
