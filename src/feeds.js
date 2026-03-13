@@ -25,9 +25,9 @@ export const feeds = [
     enabled: true,
   },
   {
-    id: 'times_news',
-    name: 'The Times – News',
-    url: 'https://www.thetimes.co.uk/rss/news',
+    id: 'i_news',
+    name: 'The i – News',
+    url: 'https://inews.co.uk/feed',
     category: 'news_uk',
     enabled: true,
   },
@@ -75,11 +75,17 @@ export const feeds = [
     category: 'news_world',
     enabled: true,
   },
-  // Reuters retired their public RSS in 2020; use RSSHub bridge instead
   {
-    id: 'reuters_world',
-    name: 'Reuters – World News',
-    url: 'https://rsshub.app/reuters/world',
+    id: 'ap_world',
+    name: 'AP News – World',
+    url: 'https://feeds.apnews.com/rss/apf-topnews',
+    category: 'news_world',
+    enabled: true,
+  },
+  {
+    id: 'washpost_world',
+    name: 'Washington Post – World',
+    url: 'https://feeds.washingtonpost.com/rss/world',
     category: 'news_world',
     enabled: true,
   },
@@ -123,22 +129,22 @@ export const feeds = [
   {
     id: 'politics_home',
     name: 'PoliticsHome',
-    url: 'https://www.politicshome.com/rss/news',
+    url: 'https://www.politicshome.com/news/rss',
     category: 'news_uk_politics',
     enabled: true,
   },
 
   // ── World Politics ─────────────────────────────────────────────────────────
   {
-    id: 'guardian_world_politics',
-    name: 'The Guardian – World Politics',
-    url: 'https://www.theguardian.com/world/politics/rss',
+    id: 'guardian_us_politics',
+    name: 'The Guardian – US Politics',
+    url: 'https://www.theguardian.com/us-news/us-politics/rss',
     category: 'news_world_politics',
     enabled: true,
   },
   {
     id: 'bbc_world_politics',
-    name: 'BBC News – World (Politics)',
+    name: 'BBC News – World',
     url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
     category: 'news_world_politics',
     enabled: true,
@@ -218,9 +224,9 @@ export const feeds = [
 ];
 
 export const CATEGORY_LABELS = {
-  news_uk:           'UK News',
-  news_world:        'World News',
-  news_uk_politics:  'UK Politics',
+  news_uk:             'UK News',
+  news_world:          'World News',
+  news_uk_politics:    'UK Politics',
   news_world_politics: 'World Politics',
-  news_local:        'Somerset & Devon',
+  news_local:          'Somerset & Devon',
 };
