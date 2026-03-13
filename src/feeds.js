@@ -84,6 +84,94 @@ export const feeds = [
     enabled: true,
   },
 
+  // ── UK Politics ───────────────────────────────────────────────────────────
+  {
+    id: 'bbc_politics',
+    name: 'BBC News – Politics',
+    url: 'https://feeds.bbci.co.uk/news/politics/rss.xml',
+    category: 'news_uk_politics',
+    enabled: true,
+  },
+  {
+    id: 'guardian_politics',
+    name: 'The Guardian – Politics',
+    url: 'https://www.theguardian.com/politics/rss',
+    category: 'news_uk_politics',
+    enabled: true,
+  },
+  {
+    id: 'sky_politics',
+    name: 'Sky News – Politics',
+    url: 'https://feeds.skynews.com/feeds/rss/politics.xml',
+    category: 'news_uk_politics',
+    enabled: true,
+  },
+  {
+    id: 'independent_politics',
+    name: 'The Independent – Politics',
+    url: 'https://www.independent.co.uk/news/uk/politics/rss',
+    category: 'news_uk_politics',
+    enabled: true,
+  },
+  {
+    id: 'telegraph_politics',
+    name: 'The Telegraph – Politics',
+    url: 'https://www.telegraph.co.uk/politics/rss.xml',
+    category: 'news_uk_politics',
+    enabled: true,
+  },
+  {
+    id: 'politics_home',
+    name: 'PoliticsHome',
+    url: 'https://www.politicshome.com/rss/news',
+    category: 'news_uk_politics',
+    enabled: true,
+  },
+
+  // ── World Politics ─────────────────────────────────────────────────────────
+  {
+    id: 'guardian_world_politics',
+    name: 'The Guardian – World Politics',
+    url: 'https://www.theguardian.com/world/politics/rss',
+    category: 'news_world_politics',
+    enabled: true,
+  },
+  {
+    id: 'bbc_world_politics',
+    name: 'BBC News – World (Politics)',
+    url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+    category: 'news_world_politics',
+    enabled: true,
+  },
+  {
+    id: 'politico_eu',
+    name: 'Politico – Europe',
+    url: 'https://www.politico.eu/feed/',
+    category: 'news_world_politics',
+    enabled: true,
+  },
+  {
+    id: 'foreign_affairs',
+    name: 'Foreign Affairs',
+    url: 'https://www.foreignaffairs.com/rss.xml',
+    category: 'news_world_politics',
+    enabled: true,
+  },
+  {
+    id: 'aljazeera_politics',
+    name: 'Al Jazeera – Politics',
+    url: 'https://www.aljazeera.com/xml/rss/all.xml',
+    category: 'news_world_politics',
+    enabled: true,
+  },
+  {
+    id: 'fp_magazine',
+    name: 'Foreign Policy',
+    url: 'https://foreignpolicy.com/feed/',
+    category: 'news_world_politics',
+    enabled: true,
+  },
+
   // ── Local: Somerset & Devon ─────────────────────────────────────────────────
   {
     id: 'somerset_live',
@@ -130,7 +218,9 @@ export const feeds = [
 ];
 
 export const CATEGORY_LABELS = {
-  news_uk:    'UK News',
-  news_world: 'World News',
-  news_local: 'Somerset & Devon',
+  news_uk:           'UK News',
+  news_world:        'World News',
+  news_uk_politics:  'UK Politics',
+  news_world_politics: 'World Politics',
+  news_local:        'Somerset & Devon',
 };

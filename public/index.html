@@ -8,24 +8,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,300;1,8..60,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
 <style>
-/* ── Variables ─────────────────────────────────── */
+/* ── Variables ───────────────────────────────────────────── */
 :root {
-  --ink:        #1a1209;
-  --ink-mid:    #3d2e1a;
-  --ink-light:  #7a6650;
-  --paper:      #f5f0e8;
-  --paper-dark: #ede8dc;
-  --paper-rule: #c8bfaa;
-  --accent:     #b5271a;
-  --accent-bg:  #fdf0ef;
-  --new-badge:  #1a6b3a;
-  --uk-stripe:  #003366;
-  --world-stripe:#8b1a1a;
-  --local-stripe:#1a5c2a;
-  --col-gap:    clamp(16px, 2vw, 32px);
+  --ink:            #1a1209;
+  --ink-mid:        #3d2e1a;
+  --ink-light:      #7a6650;
+  --paper:          #f5f0e8;
+  --paper-dark:     #ede8dc;
+  --paper-rule:     #c8bfaa;
+  --accent:         #b5271a;
+  --accent-bg:      #fdf0ef;
+  --new-badge:      #1a6b3a;
+  --uk-stripe:      #003366;
+  --world-stripe:   #8b1a1a;
+  --politics-stripe:#4a1a6b;
+  --wpolitic-stripe:#6b4a00;
+  --local-stripe:   #1a5c2a;
+  --col-gap:        clamp(16px, 2vw, 32px);
 }
 
-/* ── Reset ─────────────────────────────────────── */
+/* ── Reset ─────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 16px; scroll-behavior: smooth; }
 body {
@@ -36,13 +38,12 @@ body {
   overflow-x: hidden;
 }
 
-/* ── Masthead ───────────────────────────────────── */
+/* ── Masthead ────────────────────────────────────────────── */
 .masthead {
   background: var(--ink);
   color: var(--paper);
   text-align: center;
   padding: 28px 20px 18px;
-  position: relative;
   border-bottom: 4px double var(--paper-rule);
 }
 .masthead-rules {
@@ -67,10 +68,7 @@ body {
   line-height: 1;
   margin: 4px 0 8px;
 }
-.masthead h1 em {
-  font-style: italic;
-  color: #d4af7a;
-}
+.masthead h1 em { font-style: italic; color: #d4af7a; }
 .masthead-sub {
   font-family: 'Source Serif 4', serif;
   font-style: italic;
@@ -91,11 +89,7 @@ body {
   letter-spacing: .06em;
   color: var(--paper-rule);
 }
-#status-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+#status-pill { display: flex; align-items: center; gap: 6px; }
 #status-dot {
   width: 7px; height: 7px;
   border-radius: 50%;
@@ -107,7 +101,7 @@ body {
 #status-dot.error { background: #f87171; }
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
 
-/* ── Navigation bar ─────────────────────────────── */
+/* ── Navigation bar ────────────────────────────────────────── */
 .nav-bar {
   background: var(--paper-dark);
   border-bottom: 2px solid var(--ink);
@@ -121,7 +115,6 @@ body {
   margin: 0 auto;
   display: flex;
   align-items: stretch;
-  gap: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -129,22 +122,18 @@ body {
 .nav-btn {
   background: none;
   border: none;
-  padding: 14px 22px;
+  padding: 14px 20px;
   font-family: 'Playfair Display', serif;
-  font-size: .95rem;
+  font-size: .92rem;
   font-weight: 700;
   color: var(--ink-mid);
   cursor: pointer;
   white-space: nowrap;
   border-bottom: 3px solid transparent;
   transition: color .2s, border-color .2s;
-  position: relative;
 }
 .nav-btn:hover { color: var(--ink); }
-.nav-btn.active {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-}
+.nav-btn.active { color: var(--ink); border-bottom-color: var(--accent); }
 .nav-btn .nav-count {
   font-family: 'DM Mono', monospace;
   font-size: .6rem;
@@ -156,11 +145,19 @@ body {
   margin-left: 6px;
   vertical-align: middle;
 }
+/* Category colour accents on the nav active indicator */
+.nav-btn[data-category="news_uk"].active         { border-bottom-color: var(--uk-stripe); }
+.nav-btn[data-category="news_world"].active       { border-bottom-color: var(--world-stripe); }
+.nav-btn[data-category="news_uk_politics"].active { border-bottom-color: var(--politics-stripe); }
+.nav-btn[data-category="news_world_politics"].active { border-bottom-color: var(--wpolitic-stripe); }
+.nav-btn[data-category="news_local"].active       { border-bottom-color: var(--local-stripe); }
+
 .search-wrap {
   margin-left: auto;
   padding: 8px 16px;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
 }
 #search-input {
   background: var(--paper);
@@ -178,10 +175,10 @@ body {
 }
 #search-input:focus { outline: none; border-color: var(--ink-mid); }
 
-/* ── Main layout ────────────────────────────────── */
+/* ── Main layout ─────────────────────────────────────────────── */
 .page { max-width: 1200px; margin: 0 auto; padding: 0 20px 60px; }
 
-/* ── Section header ─────────────────────────────── */
+/* ── Section header ─────────────────────────────────────────── */
 .section-header {
   display: flex;
   align-items: baseline;
@@ -204,7 +201,7 @@ body {
   color: var(--ink-light);
 }
 
-/* ── Article grid ───────────────────────────────── */
+/* ── Article grid ─────────────────────────────────────────────── */
 .feed-source-group { margin-bottom: 40px; }
 .source-label {
   font-family: 'DM Mono', monospace;
@@ -245,9 +242,11 @@ body {
   opacity: 0;
   transition: opacity .2s;
 }
-.article-card[data-cat="news_uk"]::before    { background: var(--uk-stripe); }
-.article-card[data-cat="news_world"]::before { background: var(--world-stripe); }
-.article-card[data-cat="news_local"]::before { background: var(--local-stripe); }
+.article-card[data-cat="news_uk"]::before             { background: var(--uk-stripe); }
+.article-card[data-cat="news_world"]::before           { background: var(--world-stripe); }
+.article-card[data-cat="news_uk_politics"]::before     { background: var(--politics-stripe); }
+.article-card[data-cat="news_world_politics"]::before  { background: var(--wpolitic-stripe); }
+.article-card[data-cat="news_local"]::before           { background: var(--local-stripe); }
 .article-card:hover { background: #ede8dc; }
 .article-card:hover::before { opacity: 1; }
 
@@ -306,7 +305,7 @@ body {
   margin-top: 4px;
 }
 
-/* ── Lead article (first per group) ────────────── */
+/* ── Lead article (first per group) ──────────────────────────── */
 .articles-grid .article-card:first-child {
   grid-column: 1 / -1;
   flex-direction: row;
@@ -323,11 +322,9 @@ body {
   font-size: 1.45rem;
   line-height: 1.25;
 }
-.articles-grid .article-card:first-child .article-desc {
-  -webkit-line-clamp: 4;
-}
+.articles-grid .article-card:first-child .article-desc { -webkit-line-clamp: 4; }
 
-/* ── Load more ──────────────────────────────────── */
+/* ── Load more ───────────────────────────────────────────────── */
 .load-more-wrap { text-align: center; padding: 24px 0; }
 .load-more-btn {
   background: var(--ink);
@@ -344,7 +341,7 @@ body {
 .load-more-btn:hover { background: var(--ink-mid); }
 .load-more-btn:disabled { opacity: .4; cursor: default; }
 
-/* ── Skeleton loaders ────────────────────────────── */
+/* ── Skeleton loaders ────────────────────────────────────────────── */
 .skeleton {
   background: linear-gradient(90deg, var(--paper-dark) 25%, var(--paper-rule) 50%, var(--paper-dark) 75%);
   background-size: 200% 100%;
@@ -360,12 +357,12 @@ body {
   gap: 10px;
   border: 1px solid var(--paper-rule);
 }
-.sk-line { height: 12px; }
+.sk-line  { height: 12px; }
 .sk-title { height: 18px; width: 85%; }
 .sk-title2 { height: 18px; width: 60%; }
 .sk-body  { height: 11px; }
 
-/* ── Empty / error states ────────────────────────── */
+/* ── Empty / error states ─────────────────────────────────────────── */
 .state-box {
   text-align: center;
   padding: 60px 20px;
@@ -379,7 +376,7 @@ body {
 }
 .state-box p { font-size: .88rem; }
 
-/* ── Refresh toast ───────────────────────────────── */
+/* ── Refresh toast ─────────────────────────────────────────────── */
 #refresh-toast {
   position: fixed;
   bottom: 24px; right: 24px;
@@ -398,22 +395,18 @@ body {
 }
 #refresh-toast.show { opacity: 1; transform: translateY(0); }
 
-/* ── Responsive ──────────────────────────────────── */
+/* ── Responsive ───────────────────────────────────────────────── */
 @media (max-width: 640px) {
-  .articles-grid .article-card:first-child {
-    flex-direction: column;
-  }
-  .articles-grid .article-card:first-child .article-image {
-    width: 100%;
-  }
+  .articles-grid .article-card:first-child { flex-direction: column; }
+  .articles-grid .article-card:first-child .article-image { width: 100%; }
   .masthead-bottom { flex-direction: column; gap: 6px; text-align: center; }
-  #search-input { width: 140px; }
+  #search-input { width: 130px; }
 }
 </style>
 </head>
 <body>
 
-<!-- ── Masthead ──────────────────────────────────── -->
+<!-- ── Masthead ────────────────────────────────────────────── -->
 <header class="masthead">
   <div class="masthead-rules">
     <span></span>
@@ -421,7 +414,7 @@ body {
     <span></span>
   </div>
   <h1>The <em>Daily</em> Feed</h1>
-  <p class="masthead-sub">UK · World · Somerset &amp; Devon</p>
+  <p class="masthead-sub">UK · World · Politics · Somerset &amp; Devon</p>
   <div class="masthead-bottom">
     <span id="article-total">— articles</span>
     <span id="status-pill">
@@ -432,12 +425,14 @@ body {
   </div>
 </header>
 
-<!-- ── Navigation ────────────────────────────────── -->
+<!-- ── Navigation ─────────────────────────────────────────────── -->
 <nav class="nav-bar">
   <div class="nav-inner">
     <button class="nav-btn active" data-category="">All</button>
     <button class="nav-btn" data-category="news_uk">UK News</button>
     <button class="nav-btn" data-category="news_world">World News</button>
+    <button class="nav-btn" data-category="news_uk_politics">UK Politics</button>
+    <button class="nav-btn" data-category="news_world_politics">World Politics</button>
     <button class="nav-btn" data-category="news_local">Somerset &amp; Devon</button>
     <div class="search-wrap">
       <input type="search" id="search-input" placeholder="Search headlines…" autocomplete="off"/>
@@ -445,31 +440,35 @@ body {
   </div>
 </nav>
 
-<!-- ── Page content ───────────────────────────────── -->
+<!-- ── Page content ─────────────────────────────────────────────── -->
 <main class="page" id="main-content"></main>
 
-<!-- ── Refresh toast ─────────────────────────────── -->
+<!-- ── Refresh toast ─────────────────────────────────────────────── -->
 <div id="refresh-toast">↻ Feed refreshed</div>
 
 <script>
 // ══════════════════════════════════════════════════════
-// State
-// ══════════════════════════════════════════════════════
+const CATEGORY_LABELS = {
+  news_uk:             'UK News',
+  news_world:          'World News',
+  news_uk_politics:    'UK Politics',
+  news_world_politics: 'World Politics',
+  news_local:          'Somerset & Devon',
+};
+
 const state = {
-  category:     '',
-  search:       '',
-  offset:       0,
-  limit:        30,
-  loading:      false,
-  allLoaded:    false,
-  total:        0,
-  articles:     [],
+  category:      '',
+  search:        '',
+  offset:        0,
+  limit:         30,
+  loading:       false,
+  allLoaded:     false,
+  total:         0,
+  articles:      [],
   lastFetchedAt: null,
 };
 
-// ══════════════════════════════════════════════════════
-// API helpers
-// ══════════════════════════════════════════════════════
+// ══ API helpers ══════════════════════════════════════════
 async function api(path) {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -482,22 +481,19 @@ async function loadArticles(reset = false) {
 
   state.loading = true;
   if (reset) {
-    state.offset  = 0;
+    state.offset   = 0;
     state.articles = [];
     state.allLoaded = false;
     renderMain(true);
   }
 
   try {
-    const params = new URLSearchParams({
-      limit:  state.limit,
-      offset: state.offset,
-    });
+    const params = new URLSearchParams({ limit: state.limit, offset: state.offset });
     if (state.category) params.set('category', state.category);
     if (state.search)   params.set('search',   state.search);
 
     const data = await api(`/api/articles?${params}`);
-    state.total   = data.total;
+    state.total    = data.total;
     state.articles = [...state.articles, ...data.articles];
     state.offset  += data.articles.length;
     state.allLoaded = state.articles.length >= data.total;
@@ -511,9 +507,7 @@ async function loadArticles(reset = false) {
   }
 }
 
-// ══════════════════════════════════════════════════════
-// Rendering
-// ══════════════════════════════════════════════════════
+// ══ Rendering ═══════════════════════════════════════════════
 const ONE_HOUR = 60 * 60 * 1000;
 
 function isNew(article) {
@@ -523,19 +517,24 @@ function isNew(article) {
 
 function formatDate(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return d.toLocaleString('en-GB', {
+  return new Date(dateStr).toLocaleString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit', hour12: false,
   });
 }
 
+function escHtml(str) {
+  return String(str || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
 function articleCard(a, isLead) {
   const card = document.createElement('a');
-  card.className = 'article-card' + (isNew(a) ? ' is-new' : '');
-  card.href      = a.link;
-  card.target    = '_blank';
-  card.rel       = 'noopener noreferrer';
+  card.className   = 'article-card' + (isNew(a) ? ' is-new' : '');
+  card.href        = a.link;
+  card.target      = '_blank';
+  card.rel         = 'noopener noreferrer';
   card.dataset.cat = a.category;
 
   const body = document.createElement('div');
@@ -544,13 +543,13 @@ function articleCard(a, isLead) {
   if (a.image_url) {
     const img = document.createElement('img');
     img.className = 'article-image';
-    img.alt = a.title;
-    img.loading = 'lazy';
-    img.onload = () => img.classList.add('loaded');
-    img.onerror = () => img.remove();
-    img.src = a.image_url;
+    img.alt       = a.title;
+    img.loading   = 'lazy';
+    img.onload    = () => img.classList.add('loaded');
+    img.onerror   = () => img.remove();
+    img.src       = a.image_url;
     if (isLead) card.appendChild(img);
-    else body.appendChild(img);
+    else        body.appendChild(img);
   }
 
   body.innerHTML += `
@@ -572,20 +571,19 @@ function skeletonCards(n = 6) {
       <div class="skeleton sk-body" style="width:90%"></div>
       <div class="skeleton sk-body" style="width:75%"></div>
       <div class="skeleton sk-body" style="width:50%"></div>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
 
 function renderMain(showSkeleton) {
   const main = document.getElementById('main-content');
+
   if (showSkeleton) {
     main.innerHTML = `
-      <div class="section-header">
-        <h2>${categoryLabel()}</h2>
-      </div>
+      <div class="section-header"><h2>${categoryLabel()}</h2></div>
       <div class="articles-grid">${skeletonCards(9)}</div>`;
     return;
   }
+
   if (!state.articles.length && !state.loading) {
     main.innerHTML = `
       <div class="state-box">
@@ -595,7 +593,6 @@ function renderMain(showSkeleton) {
     return;
   }
 
-  // Group by feed
   const byFeed = {};
   for (const a of state.articles) {
     if (!byFeed[a.feed_id]) byFeed[a.feed_id] = { name: a.feed_name, articles: [] };
@@ -610,10 +607,8 @@ function renderMain(showSkeleton) {
       <span class="section-meta">${total} articles</span>
     </div>`;
 
-  // If filtering by category or search, flat grid; otherwise per-source groups
   if (state.category || state.search) {
-    html += `<div class="articles-grid" id="flat-grid"></div>`;
-    html += loadMoreHtml();
+    html += `<div class="articles-grid" id="flat-grid"></div>${loadMoreHtml()}`;
     main.innerHTML = html;
     const grid = document.getElementById('flat-grid');
     state.articles.forEach((a, i) => grid.appendChild(articleCard(a, i === 0)));
@@ -627,17 +622,15 @@ function renderMain(showSkeleton) {
     }
     html += loadMoreHtml();
     main.innerHTML = html;
-
     const grids = main.querySelectorAll('.source-grid');
     Object.values(byFeed).forEach((group, gi) => {
       group.articles.forEach((a, i) => grids[gi].appendChild(articleCard(a, i === 0)));
     });
   }
 
-  // Load more button wiring
   const btn = document.getElementById('load-more-btn');
   if (btn) {
-    btn.disabled = state.allLoaded || state.loading;
+    btn.disabled    = state.allLoaded || state.loading;
     btn.textContent = state.allLoaded ? 'All articles loaded' : 'Load more';
     btn.addEventListener('click', () => loadArticles(false));
   }
@@ -645,9 +638,7 @@ function renderMain(showSkeleton) {
 
 function loadMoreHtml() {
   if (state.allLoaded) return '';
-  return `<div class="load-more-wrap">
-    <button class="load-more-btn" id="load-more-btn">Load more</button>
-  </div>`;
+  return `<div class="load-more-wrap"><button class="load-more-btn" id="load-more-btn">Load more</button></div>`;
 }
 
 function renderError(msg) {
@@ -659,19 +650,10 @@ function renderError(msg) {
 }
 
 function categoryLabel() {
-  const map = { news_uk: 'UK News', news_world: 'World News', news_local: 'Somerset & Devon' };
-  return map[state.category] || 'All News';
+  return CATEGORY_LABELS[state.category] || 'All News';
 }
 
-function escHtml(str) {
-  return String(str || '')
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-// ══════════════════════════════════════════════════════
-// Status bar
-// ══════════════════════════════════════════════════════
+// ══ Status bar ═══════════════════════════════════════════════
 async function updateStatus() {
   try {
     const data = await api('/api/status');
@@ -680,16 +662,13 @@ async function updateStatus() {
     const next = document.getElementById('next-refresh-label');
 
     if (data.scheduler.running) {
-      dot.className = 'busy';
+      dot.className   = 'busy';
       txt.textContent = 'Refreshing feeds…';
     } else {
       dot.className = 'live';
-      const ago = data.scheduler.lastRun
-        ? timeSince(new Date(data.scheduler.lastRun))
-        : 'never';
+      const ago     = data.scheduler.lastRun ? timeSince(new Date(data.scheduler.lastRun)) : 'never';
       txt.textContent = `Last refresh ${ago}`;
     }
-
     if (data.scheduler.nextRun) {
       next.textContent = `Next: ${new Date(data.scheduler.nextRun).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`;
     }
@@ -701,48 +680,43 @@ async function updateStatus() {
 
 async function updateCountBadges() {
   try {
-    const data = await api('/api/categories');
+    const data   = await api('/api/categories');
     const totals = {};
-    for (const c of data.categories) totals[c.category] = parseInt(c.total);
+    for (const c of data.categories) totals[c.category] = parseInt(c.total, 10);
     const allTotal = Object.values(totals).reduce((a, b) => a + b, 0);
+
     document.querySelectorAll('.nav-btn').forEach(btn => {
-      const cat = btn.dataset.category;
+      const cat   = btn.dataset.category;
       const count = cat ? (totals[cat] || 0) : allTotal;
-      let badge = btn.querySelector('.nav-count');
+      let badge   = btn.querySelector('.nav-count');
       if (!badge) { badge = document.createElement('span'); badge.className = 'nav-count'; btn.appendChild(badge); }
       badge.textContent = count.toLocaleString();
     });
-    document.getElementById('article-total').textContent =
-      `${allTotal.toLocaleString()} articles`;
+    document.getElementById('article-total').textContent = `${allTotal.toLocaleString()} articles`;
   } catch { /* silent */ }
 }
 
 function timeSince(date) {
   const secs = Math.floor((Date.now() - date) / 1000);
   if (secs < 60)   return `${secs}s ago`;
-  if (secs < 3600) return `${Math.floor(secs/60)}m ago`;
-  return `${Math.floor(secs/3600)}h ago`;
+  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+  return `${Math.floor(secs / 3600)}h ago`;
 }
 
-// ══════════════════════════════════════════════════════
-// Refresh toast — show when new articles arrive silently
-// ══════════════════════════════════════════════════════
-let prevArticleCount = 0;
-
+// ══ Silent background refresh check ══════════════════════════
 async function silentRefreshCheck() {
   try {
     const data = await api('/api/status');
-    // If a background refresh just completed, reload current view
     if (!data.scheduler.running && data.scheduler.lastResult?.totalNew > 0) {
       const params = new URLSearchParams({ limit: state.offset || state.limit });
       if (state.category) params.set('category', state.category);
-      if (state.search)   params.set('search', state.search);
+      if (state.search)   params.set('search',   state.search);
       const fresh = await api(`/api/articles?${params}`);
       if (fresh.total !== state.total) {
         showToast();
-        state.total    = fresh.total;
-        state.articles = fresh.articles;
-        state.offset   = fresh.articles.length;
+        state.total     = fresh.total;
+        state.articles  = fresh.articles;
+        state.offset    = fresh.articles.length;
         state.allLoaded = state.articles.length >= fresh.total;
         renderMain(false);
         updateCountBadges();
@@ -757,9 +731,7 @@ function showToast() {
   setTimeout(() => t.classList.remove('show'), 3000);
 }
 
-// ══════════════════════════════════════════════════════
-// Event wiring
-// ══════════════════════════════════════════════════════
+// ══ Event wiring ══════════════════════════════════════════════
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -778,20 +750,15 @@ document.getElementById('search-input').addEventListener('input', e => {
   }, 380);
 });
 
-// Edition datestamp
 document.getElementById('edition-date').textContent =
   new Date().toLocaleDateString('en-GB', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   }).toUpperCase();
 
-// ══════════════════════════════════════════════════════
-// Boot
-// ══════════════════════════════════════════════════════
+// ══ Boot ══════════════════════════════════════════════════════
 loadArticles(true);
 updateStatus();
 updateCountBadges();
-
-// Poll status every 30s; check for silent refreshes every 2 min
 setInterval(updateStatus, 30_000);
 setInterval(silentRefreshCheck, 120_000);
 </script>
