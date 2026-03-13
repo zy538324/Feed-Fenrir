@@ -1,8 +1,7 @@
 // Run once: npm run migrate
-// Safe to re-run on existing installs — all statements are idempotent.
+// Safe to re-run — all statements are idempotent.
 import pool from './pool.js';
 
-// Step 1 — core tables (no new columns yet)
 const SQL_TABLES = `
 CREATE TABLE IF NOT EXISTS articles (
   id          BIGSERIAL PRIMARY KEY,
@@ -29,11 +28,24 @@ CREATE TABLE IF NOT EXISTS feed_meta (
   error_count    INT DEFAULT 0,
   last_error     TEXT
 );
+
+-- Session store (connect-pg-simple)
+CREATE TABLE IF NOT EXISTS session (
+  sid    VARCHAR    NOT NULL COLLATE "default" PRIMARY KEY,
+  sess   JSON       NOT NULL,
+  expire TIMESTAMP(6) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_expire ON session (expire);
+
+-- Per-user MFA secrets (keyed by username)
+CREATE TABLE IF NOT EXISTS mfa_secrets (
+  username      TEXT PRIMARY KEY,
+  totp_secret   TEXT        NOT NULL,
+  verified      BOOLEAN     NOT NULL DEFAULT FALSE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
-// Step 2 — add new columns to existing installs (all idempotent)
-// content_scraped is added nullable first, default set after, then NOT NULL
-// constraint added — this is the only order Postgres accepts on live tables.
 const SQL_COLUMNS = `
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS content      TEXT;
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS scrape_error TEXT;
@@ -45,7 +57,6 @@ ALTER TABLE articles ALTER COLUMN content_scraped SET DEFAULT FALSE;
 ALTER TABLE articles ALTER COLUMN content_scraped SET NOT NULL;
 `;
 
-// Step 3 — indexes (safe to run after columns exist)
 const SQL_INDEXES = `
 CREATE INDEX IF NOT EXISTS idx_articles_category_pub ON articles (category,  pub_date DESC);
 CREATE INDEX IF NOT EXISTS idx_articles_feed_pub     ON articles (feed_id,   pub_date DESC);
@@ -67,7 +78,6 @@ async function migrate() {
     await client.query(SQL_TABLES);
     await client.query(SQL_COLUMNS);
     await client.query('COMMIT');
-    // Indexes outside the transaction — CREATE INDEX can't run inside one
     await client.query(SQL_INDEXES);
     console.log('[migrate] Done — tables, columns, and indexes are ready.');
   } catch (err) {
