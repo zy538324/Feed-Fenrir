@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>The Daily Feed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,300;1,8..60,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── Variables ─────────────────────────────────── */
+:root {
+  --ink:        #1a1209;
+  --ink-mid:    #3d2e1a;
+  --ink-light:  #7a6650;
+  --paper:      #f5f0e8;
+  --paper-dark: #ede8dc;
+  --paper-rule: #c8bfaa;
+  --accent:     #b5271a;
+  --accent-bg:  #fdf0ef;
+  --new-badge:  #1a6b3a;
+  --uk-stripe:  #003366;
+  --world-stripe:#8b1a1a;
+  --local-stripe:#1a5c2a;
+  --col-gap:    clamp(16px, 2vw, 32px);
+}
+
+/* ── Reset ─────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Source Serif 4', Georgia, serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Masthead ───────────────────────────────────── */
+.masthead {
+  background: var(--ink);
+  color: var(--paper);
+  text-align: center;
+  padding: 28px 20px 18px;
+  position: relative;
+  border-bottom: 4px double var(--paper-rule);
+}
+.masthead-rules {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.masthead-rules span { flex: 1; height: 1px; background: var(--paper-rule); opacity: .4; }
+.masthead-edition {
+  font-family: 'DM Mono', monospace;
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--paper-rule);
+}
+.masthead h1 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(2.4rem, 6vw, 4.8rem);
+  font-weight: 900;
+  letter-spacing: -.02em;
+  line-height: 1;
+  margin: 4px 0 8px;
+}
+.masthead h1 em {
+  font-style: italic;
+  color: #d4af7a;
+}
+.masthead-sub {
+  font-family: 'Source Serif 4', serif;
+  font-style: italic;
+  font-size: .92rem;
+  color: var(--paper-rule);
+  margin-bottom: 14px;
+}
+.masthead-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 1200px;
+  margin: 12px auto 0;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(255,255,255,.15);
+  font-family: 'DM Mono', monospace;
+  font-size: .65rem;
+  letter-spacing: .06em;
+  color: var(--paper-rule);
+}
+#status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--paper-rule);
+  transition: background .4s;
+}
+#status-dot.live  { background: #4ade80; }
+#status-dot.busy  { background: #facc15; animation: pulse 1s infinite; }
+#status-dot.error { background: #f87171; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ── Navigation bar ─────────────────────────────── */
+.nav-bar {
+  background: var(--paper-dark);
+  border-bottom: 2px solid var(--ink);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+.nav-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav-inner::-webkit-scrollbar { display: none; }
+.nav-btn {
+  background: none;
+  border: none;
+  padding: 14px 22px;
+  font-family: 'Playfair Display', serif;
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--ink-mid);
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  transition: color .2s, border-color .2s;
+  position: relative;
+}
+.nav-btn:hover { color: var(--ink); }
+.nav-btn.active {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+.nav-btn .nav-count {
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  font-weight: 400;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.search-wrap {
+  margin-left: auto;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+}
+#search-input {
+  background: var(--paper);
+  border: 1px solid var(--paper-rule);
+  border-radius: 2px;
+  padding: 6px 10px 6px 28px;
+  font-family: 'Source Serif 4', serif;
+  font-size: .82rem;
+  color: var(--ink);
+  width: 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237a6650' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 8px center;
+  transition: border-color .2s;
+}
+#search-input:focus { outline: none; border-color: var(--ink-mid); }
+
+/* ── Main layout ────────────────────────────────── */
+.page { max-width: 1200px; margin: 0 auto; padding: 0 20px 60px; }
+
+/* ── Section header ─────────────────────────────── */
+.section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 28px 0 12px;
+  border-bottom: 3px double var(--ink);
+  margin-bottom: 28px;
+}
+.section-header h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: -.01em;
+}
+.section-header .section-meta {
+  font-family: 'DM Mono', monospace;
+  font-size: .65rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-light);
+}
+
+/* ── Article grid ───────────────────────────────── */
+.feed-source-group { margin-bottom: 40px; }
+.source-label {
+  font-family: 'DM Mono', monospace;
+  font-size: .62rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-light);
+  border-left: 3px solid var(--paper-rule);
+  padding-left: 8px;
+  margin-bottom: 14px;
+}
+
+.articles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1px;
+  background: var(--paper-rule);
+  border: 1px solid var(--paper-rule);
+}
+
+.article-card {
+  background: var(--paper);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+  transition: background .15s;
+  position: relative;
+  overflow: hidden;
+}
+.article-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 100%;
+  opacity: 0;
+  transition: opacity .2s;
+}
+.article-card[data-cat="news_uk"]::before    { background: var(--uk-stripe); }
+.article-card[data-cat="news_world"]::before { background: var(--world-stripe); }
+.article-card[data-cat="news_local"]::before { background: var(--local-stripe); }
+.article-card:hover { background: #ede8dc; }
+.article-card:hover::before { opacity: 1; }
+
+.article-card.is-new .article-title::after {
+  content: 'NEW';
+  font-family: 'DM Mono', monospace;
+  font-size: .55rem;
+  font-weight: 500;
+  background: var(--new-badge);
+  color: white;
+  padding: 1px 5px;
+  border-radius: 2px;
+  margin-left: 8px;
+  vertical-align: middle;
+  letter-spacing: .06em;
+}
+
+.article-image {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border: 1px solid var(--paper-rule);
+  display: none;
+}
+.article-image.loaded { display: block; }
+
+.article-source {
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-light);
+}
+.article-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  flex: 1;
+}
+.article-desc {
+  font-size: .82rem;
+  line-height: 1.55;
+  color: var(--ink-mid);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.article-date {
+  font-family: 'DM Mono', monospace;
+  font-size: .58rem;
+  color: var(--ink-light);
+  letter-spacing: .04em;
+  margin-top: 4px;
+}
+
+/* ── Lead article (first per group) ────────────── */
+.articles-grid .article-card:first-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 20px;
+  padding: 24px;
+}
+.articles-grid .article-card:first-child .article-image {
+  width: 260px;
+  flex-shrink: 0;
+  aspect-ratio: 4/3;
+}
+.articles-grid .article-card:first-child .article-body { flex: 1; }
+.articles-grid .article-card:first-child .article-title {
+  font-size: 1.45rem;
+  line-height: 1.25;
+}
+.articles-grid .article-card:first-child .article-desc {
+  -webkit-line-clamp: 4;
+}
+
+/* ── Load more ──────────────────────────────────── */
+.load-more-wrap { text-align: center; padding: 24px 0; }
+.load-more-btn {
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  padding: 11px 32px;
+  font-family: 'Playfair Display', serif;
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: .02em;
+  transition: background .2s;
+}
+.load-more-btn:hover { background: var(--ink-mid); }
+.load-more-btn:disabled { opacity: .4; cursor: default; }
+
+/* ── Skeleton loaders ────────────────────────────── */
+.skeleton {
+  background: linear-gradient(90deg, var(--paper-dark) 25%, var(--paper-rule) 50%, var(--paper-dark) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 2px;
+}
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+.skeleton-card {
+  background: var(--paper);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--paper-rule);
+}
+.sk-line { height: 12px; }
+.sk-title { height: 18px; width: 85%; }
+.sk-title2 { height: 18px; width: 60%; }
+.sk-body  { height: 11px; }
+
+/* ── Empty / error states ────────────────────────── */
+.state-box {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--ink-light);
+}
+.state-box h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.4rem;
+  margin-bottom: 8px;
+  color: var(--ink-mid);
+}
+.state-box p { font-size: .88rem; }
+
+/* ── Refresh toast ───────────────────────────────── */
+#refresh-toast {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 18px;
+  font-family: 'DM Mono', monospace;
+  font-size: .7rem;
+  letter-spacing: .06em;
+  border-radius: 3px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity .3s, transform .3s;
+  pointer-events: none;
+  z-index: 999;
+}
+#refresh-toast.show { opacity: 1; transform: translateY(0); }
+
+/* ── Responsive ──────────────────────────────────── */
+@media (max-width: 640px) {
+  .articles-grid .article-card:first-child {
+    flex-direction: column;
+  }
+  .articles-grid .article-card:first-child .article-image {
+    width: 100%;
+  }
+  .masthead-bottom { flex-direction: column; gap: 6px; text-align: center; }
+  #search-input { width: 140px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Masthead ──────────────────────────────────── -->
+<header class="masthead">
+  <div class="masthead-rules">
+    <span></span>
+    <span class="masthead-edition" id="edition-date">Loading…</span>
+    <span></span>
+  </div>
+  <h1>The <em>Daily</em> Feed</h1>
+  <p class="masthead-sub">UK · World · Somerset &amp; Devon</p>
+  <div class="masthead-bottom">
+    <span id="article-total">— articles</span>
+    <span id="status-pill">
+      <span id="status-dot"></span>
+      <span id="status-text">Connecting…</span>
+    </span>
+    <span id="next-refresh-label">Next refresh —</span>
+  </div>
+</header>
+
+<!-- ── Navigation ────────────────────────────────── -->
+<nav class="nav-bar">
+  <div class="nav-inner">
+    <button class="nav-btn active" data-category="">All</button>
+    <button class="nav-btn" data-category="news_uk">UK News</button>
+    <button class="nav-btn" data-category="news_world">World News</button>
+    <button class="nav-btn" data-category="news_local">Somerset &amp; Devon</button>
+    <div class="search-wrap">
+      <input type="search" id="search-input" placeholder="Search headlines…" autocomplete="off"/>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Page content ───────────────────────────────── -->
+<main class="page" id="main-content"></main>
+
+<!-- ── Refresh toast ─────────────────────────────── -->
+<div id="refresh-toast">↻ Feed refreshed</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// State
+// ══════════════════════════════════════════════════════
+const state = {
+  category:     '',
+  search:       '',
+  offset:       0,
+  limit:        30,
+  loading:      false,
+  allLoaded:    false,
+  total:        0,
+  articles:     [],
+  lastFetchedAt: null,
+};
+
+// ══════════════════════════════════════════════════════
+// API helpers
+// ══════════════════════════════════════════════════════
+async function api(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function loadArticles(reset = false) {
+  if (state.loading) return;
+  if (!reset && state.allLoaded) return;
+
+  state.loading = true;
+  if (reset) {
+    state.offset  = 0;
+    state.articles = [];
+    state.allLoaded = false;
+    renderMain(true);
+  }
+
+  try {
+    const params = new URLSearchParams({
+      limit:  state.limit,
+      offset: state.offset,
+    });
+    if (state.category) params.set('category', state.category);
+    if (state.search)   params.set('search',   state.search);
+
+    const data = await api(`/api/articles?${params}`);
+    state.total   = data.total;
+    state.articles = [...state.articles, ...data.articles];
+    state.offset  += data.articles.length;
+    state.allLoaded = state.articles.length >= data.total;
+    state.lastFetchedAt = new Date();
+    renderMain(false);
+    updateCountBadges();
+  } catch (err) {
+    renderError(err.message);
+  } finally {
+    state.loading = false;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// Rendering
+// ══════════════════════════════════════════════════════
+const ONE_HOUR = 60 * 60 * 1000;
+
+function isNew(article) {
+  if (!article.pub_date) return false;
+  return (Date.now() - new Date(article.pub_date)) < ONE_HOUR;
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  return d.toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+}
+
+function articleCard(a, isLead) {
+  const card = document.createElement('a');
+  card.className = 'article-card' + (isNew(a) ? ' is-new' : '');
+  card.href      = a.link;
+  card.target    = '_blank';
+  card.rel       = 'noopener noreferrer';
+  card.dataset.cat = a.category;
+
+  const body = document.createElement('div');
+  body.className = 'article-body';
+
+  if (a.image_url) {
+    const img = document.createElement('img');
+    img.className = 'article-image';
+    img.alt = a.title;
+    img.loading = 'lazy';
+    img.onload = () => img.classList.add('loaded');
+    img.onerror = () => img.remove();
+    img.src = a.image_url;
+    if (isLead) card.appendChild(img);
+    else body.appendChild(img);
+  }
+
+  body.innerHTML += `
+    <div class="article-source">${escHtml(a.feed_name)}</div>
+    <div class="article-title">${escHtml(a.title)}</div>
+    ${a.description ? `<div class="article-desc">${escHtml(a.description)}</div>` : ''}
+    <div class="article-date">${formatDate(a.pub_date)}</div>
+  `;
+  card.appendChild(body);
+  return card;
+}
+
+function skeletonCards(n = 6) {
+  return Array.from({ length: n }, () => `
+    <div class="skeleton-card">
+      <div class="skeleton sk-line" style="width:40%"></div>
+      <div class="skeleton sk-title"></div>
+      <div class="skeleton sk-title2"></div>
+      <div class="skeleton sk-body" style="width:90%"></div>
+      <div class="skeleton sk-body" style="width:75%"></div>
+      <div class="skeleton sk-body" style="width:50%"></div>
+    </div>
+  `).join('');
+}
+
+function renderMain(showSkeleton) {
+  const main = document.getElementById('main-content');
+  if (showSkeleton) {
+    main.innerHTML = `
+      <div class="section-header">
+        <h2>${categoryLabel()}</h2>
+      </div>
+      <div class="articles-grid">${skeletonCards(9)}</div>`;
+    return;
+  }
+  if (!state.articles.length && !state.loading) {
+    main.innerHTML = `
+      <div class="state-box">
+        <h3>No articles found</h3>
+        <p>Try a different category or search term.</p>
+      </div>`;
+    return;
+  }
+
+  // Group by feed
+  const byFeed = {};
+  for (const a of state.articles) {
+    if (!byFeed[a.feed_id]) byFeed[a.feed_id] = { name: a.feed_name, articles: [] };
+    byFeed[a.feed_id].articles.push(a);
+  }
+
+  const label = categoryLabel();
+  const total = state.total.toLocaleString();
+  let html = `
+    <div class="section-header">
+      <h2>${label}</h2>
+      <span class="section-meta">${total} articles</span>
+    </div>`;
+
+  // If filtering by category or search, flat grid; otherwise per-source groups
+  if (state.category || state.search) {
+    html += `<div class="articles-grid" id="flat-grid"></div>`;
+    html += loadMoreHtml();
+    main.innerHTML = html;
+    const grid = document.getElementById('flat-grid');
+    state.articles.forEach((a, i) => grid.appendChild(articleCard(a, i === 0)));
+  } else {
+    for (const [, group] of Object.entries(byFeed)) {
+      html += `
+        <div class="feed-source-group">
+          <div class="source-label">${escHtml(group.name)}</div>
+          <div class="articles-grid source-grid"></div>
+        </div>`;
+    }
+    html += loadMoreHtml();
+    main.innerHTML = html;
+
+    const grids = main.querySelectorAll('.source-grid');
+    Object.values(byFeed).forEach((group, gi) => {
+      group.articles.forEach((a, i) => grids[gi].appendChild(articleCard(a, i === 0)));
+    });
+  }
+
+  // Load more button wiring
+  const btn = document.getElementById('load-more-btn');
+  if (btn) {
+    btn.disabled = state.allLoaded || state.loading;
+    btn.textContent = state.allLoaded ? 'All articles loaded' : 'Load more';
+    btn.addEventListener('click', () => loadArticles(false));
+  }
+}
+
+function loadMoreHtml() {
+  if (state.allLoaded) return '';
+  return `<div class="load-more-wrap">
+    <button class="load-more-btn" id="load-more-btn">Load more</button>
+  </div>`;
+}
+
+function renderError(msg) {
+  document.getElementById('main-content').innerHTML = `
+    <div class="state-box">
+      <h3>Could not load articles</h3>
+      <p>${escHtml(msg)}</p>
+    </div>`;
+}
+
+function categoryLabel() {
+  const map = { news_uk: 'UK News', news_world: 'World News', news_local: 'Somerset & Devon' };
+  return map[state.category] || 'All News';
+}
+
+function escHtml(str) {
+  return String(str || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ══════════════════════════════════════════════════════
+// Status bar
+// ══════════════════════════════════════════════════════
+async function updateStatus() {
+  try {
+    const data = await api('/api/status');
+    const dot  = document.getElementById('status-dot');
+    const txt  = document.getElementById('status-text');
+    const next = document.getElementById('next-refresh-label');
+
+    if (data.scheduler.running) {
+      dot.className = 'busy';
+      txt.textContent = 'Refreshing feeds…';
+    } else {
+      dot.className = 'live';
+      const ago = data.scheduler.lastRun
+        ? timeSince(new Date(data.scheduler.lastRun))
+        : 'never';
+      txt.textContent = `Last refresh ${ago}`;
+    }
+
+    if (data.scheduler.nextRun) {
+      next.textContent = `Next: ${new Date(data.scheduler.nextRun).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`;
+    }
+  } catch {
+    document.getElementById('status-dot').className = 'error';
+    document.getElementById('status-text').textContent = 'Server unreachable';
+  }
+}
+
+async function updateCountBadges() {
+  try {
+    const data = await api('/api/categories');
+    const totals = {};
+    for (const c of data.categories) totals[c.category] = parseInt(c.total);
+    const allTotal = Object.values(totals).reduce((a, b) => a + b, 0);
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      const cat = btn.dataset.category;
+      const count = cat ? (totals[cat] || 0) : allTotal;
+      let badge = btn.querySelector('.nav-count');
+      if (!badge) { badge = document.createElement('span'); badge.className = 'nav-count'; btn.appendChild(badge); }
+      badge.textContent = count.toLocaleString();
+    });
+    document.getElementById('article-total').textContent =
+      `${allTotal.toLocaleString()} articles`;
+  } catch { /* silent */ }
+}
+
+function timeSince(date) {
+  const secs = Math.floor((Date.now() - date) / 1000);
+  if (secs < 60)   return `${secs}s ago`;
+  if (secs < 3600) return `${Math.floor(secs/60)}m ago`;
+  return `${Math.floor(secs/3600)}h ago`;
+}
+
+// ══════════════════════════════════════════════════════
+// Refresh toast — show when new articles arrive silently
+// ══════════════════════════════════════════════════════
+let prevArticleCount = 0;
+
+async function silentRefreshCheck() {
+  try {
+    const data = await api('/api/status');
+    // If a background refresh just completed, reload current view
+    if (!data.scheduler.running && data.scheduler.lastResult?.totalNew > 0) {
+      const params = new URLSearchParams({ limit: state.offset || state.limit });
+      if (state.category) params.set('category', state.category);
+      if (state.search)   params.set('search', state.search);
+      const fresh = await api(`/api/articles?${params}`);
+      if (fresh.total !== state.total) {
+        showToast();
+        state.total    = fresh.total;
+        state.articles = fresh.articles;
+        state.offset   = fresh.articles.length;
+        state.allLoaded = state.articles.length >= fresh.total;
+        renderMain(false);
+        updateCountBadges();
+      }
+    }
+  } catch { /* silent */ }
+}
+
+function showToast() {
+  const t = document.getElementById('refresh-toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ══════════════════════════════════════════════════════
+// Event wiring
+// ══════════════════════════════════════════════════════
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.category = btn.dataset.category;
+    loadArticles(true);
+  });
+});
+
+let searchTimer;
+document.getElementById('search-input').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    state.search = e.target.value.trim();
+    loadArticles(true);
+  }, 380);
+});
+
+// Edition datestamp
+document.getElementById('edition-date').textContent =
+  new Date().toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+  }).toUpperCase();
+
+// ══════════════════════════════════════════════════════
+// Boot
+// ══════════════════════════════════════════════════════
+loadArticles(true);
+updateStatus();
+updateCountBadges();
+
+// Poll status every 30s; check for silent refreshes every 2 min
+setInterval(updateStatus, 30_000);
+setInterval(silentRefreshCheck, 120_000);
+</script>
+</body>
+</html>
