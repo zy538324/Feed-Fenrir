@@ -148,6 +148,15 @@ The Worker will then:
 - run scheduled refreshes every 15 minutes
 - store feed state in D1
 
+## Cloudflare dashboard settings
+
+This repo is a Worker-first project, not a traditional static Pages build.
+
+- Recommended: deploy it as a Worker using Wrangler / Workers Builds.
+- If the dashboard asks for a build command, `npm run build` is now a harmless no-op.
+- The real deployment step is `npm run deploy` or `npx wrangler deploy`.
+- If you imported this as a Pages project, switch it to a Worker deployment path instead of expecting a static build output directory.
+
 ## Useful commands
 
 ```bash

@@ -8,6 +8,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "build": "node -e \"console.log('No separate build step required for this Cloudflare Worker project.')\"",
     "dev": "wrangler dev --live-reload",
     "dev:cron": "wrangler dev --live-reload --test-scheduled",
     "check": "wrangler deploy --dry-run",
