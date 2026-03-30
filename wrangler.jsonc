@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "news-feed",
+  "name": "newsfeed",
+  "account_id": "2c991ae448fe54d9153489400a814531",
   "main": "src/index.js",
   "compatibility_date": "2026-03-30",
   "compatibility_flags": ["nodejs_compat"],
@@ -26,7 +27,7 @@
     {
       "binding": "DB",
       "database_name": "news-feed",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "a051d076-e1de-4597-bbce-96c7e37d1f6a",
       "migrations_dir": "./migrations"
     }
   ]
