@@ -1,3 +1,9 @@
 node_modules/
 .env
+.dev.vars
+.wrangler/
+tmp/
+stderr.log
+DEPLOY.md
 src/auth/users.js
+users.local.json

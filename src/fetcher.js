@@ -1,117 +1,208 @@
-// Fetches all enabled RSS feeds, deduplicates against DB, stores new items,
-// then scrapes full article content for any newly inserted articles.
+import { XMLParser } from "fast-xml-parser";
+import { feeds } from "./feeds.js";
+import {
+  getFeedMetaById,
+  getUnscrapedArticles,
+  purgeOldArticles,
+  updateFeedMeta,
+  upsertArticles,
+} from "./db/articleRepo.js";
+import { scrapeNewArticles } from "./scraper.js";
 
-import fetch  from 'node-fetch';
-import Parser from 'rss-parser';
-import { feeds }                                                        from './feeds.js';
-import { upsertArticles, updateFeedMeta, purgeOldArticles,
-         getFeedMetaById, getUnscrapedArticles }                        from './db/articleRepo.js';
-import { scrapeNewArticles }                                            from './scraper.js';
+const USER_AGENT =
+  "NewsFeedWorker/2.0 (+https://news.palmertech.co.uk)";
+const FEED_TIMEOUT_MS = 10_000;
+const FEED_BATCH_SIZE = 5;
 
-const USER_AGENT = 'NewsFeedApp/1.0 (+https://news.palmertech.co.uk)';
-
-const parser = new Parser({
-  timeout: 10000,
-  headers: { 'User-Agent': USER_AGENT },
-  customFields: {
-    item: [
-      ['media:content',   'mediaContent',   { keepArray: false }],
-      ['media:thumbnail', 'mediaThumbnail', { keepArray: false }],
-      ['enclosure',       'enclosure'],
-    ],
-  },
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: "",
+  trimValues: true,
+  parseTagValue: false,
+  parseAttributeValue: false,
 });
 
+function ensureArray(value) {
+  if (!value) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+function pickText(value) {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  if (Array.isArray(value)) return pickText(value[0]);
+  if (typeof value === "object") {
+    return (
+      value["#text"] ||
+      value.__cdata ||
+      value["content:encoded"] ||
+      value.href ||
+      ""
+    );
+  }
+  return String(value);
+}
+
+function stripHtml(value) {
+  return pickText(value).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function pickLink(item) {
+  if (typeof item.link === "string") return item.link;
+
+  for (const link of ensureArray(item.link)) {
+    if (!link) continue;
+    if (typeof link === "string") return link;
+    if (!link.rel || link.rel === "alternate") return link.href || "";
+  }
+
+  return pickText(item.id);
+}
+
 function extractImage(item) {
-  if (item?.mediaContent?.$?.url)   return item.mediaContent.$.url;
-  if (item?.mediaThumbnail?.$?.url) return item.mediaThumbnail.$.url;
-  if (item?.enclosure?.url && item.enclosure.type?.startsWith('image/')) return item.enclosure.url;
-  const html  = item.content || item.contentSnippet || item.summary || '';
+  const mediaContent = ensureArray(item["media:content"]);
+  const mediaThumb = ensureArray(item["media:thumbnail"]);
+  const enclosures = ensureArray(item.enclosure);
+
+  for (const entry of [...mediaContent, ...mediaThumb]) {
+    if (entry?.url) return entry.url;
+  }
+
+  for (const entry of enclosures) {
+    if (entry?.url && String(entry.type || "").startsWith("image/")) {
+      return entry.url;
+    }
+  }
+
+  const html =
+    pickText(item["content:encoded"]) ||
+    pickText(item.description) ||
+    pickText(item.summary) ||
+    pickText(item.content);
   const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
   return match ? match[1] : null;
 }
 
+function getFeedItems(parsed) {
+  const rssItems = parsed?.rss?.channel?.item;
+  if (rssItems) return ensureArray(rssItems);
+
+  const atomItems = parsed?.feed?.entry;
+  if (atomItems) return ensureArray(atomItems);
+
+  return [];
+}
+
 function normaliseItem(item, feed) {
-  const guid = item.guid || item.id || item.link || item.title;
+  const guid = pickText(item.guid) || pickText(item.id) || pickLink(item) || pickText(item.title);
   if (!guid) return null;
-  const rawDesc     = item.contentSnippet || item.summary || item.content || '';
-  const description = rawDesc.replace(/<[^>]+>/g, '').trim().slice(0, 500) || null;
+
+  const title = stripHtml(item.title).slice(0, 400);
+  if (!title) return null;
+
+  const published = pickText(item.pubDate) || pickText(item.published) || pickText(item.updated);
+  const pubDate = published ? Date.parse(published) : null;
+  const description = stripHtml(
+    item.description || item.summary || item["content:encoded"] || item.content,
+  ).slice(0, 500);
+
   return {
-    feedId:      feed.id,
-    feedName:    feed.name,
-    category:    feed.category,
+    feedId: feed.id,
+    feedName: feed.name,
+    category: feed.category,
     guid,
-    title:       (item.title || '').trim().slice(0, 400),
-    link:        item.link || item.guid || '',
-    description,
-    author:      item.creator || item.author || null,
-    pubDate:     item.pubDate ? new Date(item.pubDate) : null,
-    imageUrl:    extractImage(item),
+    title,
+    link: pickLink(item),
+    description: description || null,
+    author: stripHtml(item.creator || item.author) || null,
+    pubDate: Number.isFinite(pubDate) ? pubDate : null,
+    imageUrl: extractImage(item),
   };
 }
 
-async function fetchFeed(feed) {
+async function fetchText(url, headers = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+
   try {
-    const meta       = await getFeedMetaById(feed.id);
-    const reqHeaders = { 'User-Agent': USER_AGENT };
-    if (meta?.last_etag)     reqHeaders['If-None-Match']     = meta.last_etag;
-    if (meta?.last_modified) reqHeaders['If-Modified-Since'] = meta.last_modified;
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": USER_AGENT,
+        ...headers,
+      },
+      redirect: "follow",
+      signal: controller.signal,
+    });
 
-    const response = await fetch(feed.url, { headers: reqHeaders, redirect: 'follow' });
-
-    if (response.status === 304) {
-      console.log(`[fetch] ${feed.name}: 304 Not Modified — skipped`);
-      return { feedId: feed.id, newItems: 0, error: null };
-    }
-    if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
-
-    const etag         = response.headers.get('etag')          || null;
-    const lastModified = response.headers.get('last-modified') || null;
-    const text         = await response.text();
-    const result       = await parser.parseString(text);
-
-    const items = (result.items || [])
-      .map(item => normaliseItem(item, feed))
-      .filter(Boolean);
-
-    const newCount = await upsertArticles(items);
-    await updateFeedMeta(feed.id, { etag, lastModified, itemCount: items.length });
-    console.log(`[fetch] ${feed.name}: ${items.length} items, ${newCount} new`);
-    return { feedId: feed.id, newItems: newCount, error: null };
-
-  } catch (err) {
-    const msg = err.message || String(err);
-    console.warn(`[fetch] ${feed.name}: ERROR — ${msg}`);
-    await updateFeedMeta(feed.id, { error: msg });
-    return { feedId: feed.id, newItems: 0, error: msg };
+    return response;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-export async function fetchAllFeeds() {
-  const enabled = feeds.filter(f => f.enabled);
-  console.log(`[fetch] Starting refresh of ${enabled.length} feeds…`);
+async function fetchFeed(env, feed) {
+  try {
+    const meta = await getFeedMetaById(env, feed.id);
+    const requestHeaders = {};
+    if (meta?.last_etag) requestHeaders["If-None-Match"] = meta.last_etag;
+    if (meta?.last_modified) requestHeaders["If-Modified-Since"] = meta.last_modified;
 
-  // Fetch RSS in batches of 5
-  const BATCH   = 5;
+    const response = await fetchText(feed.url, requestHeaders);
+
+    if (response.status === 304) {
+      return { feedId: feed.id, newItems: 0, error: null };
+    }
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    }
+
+    const xml = await response.text();
+    const parsed = parser.parse(xml);
+    const items = getFeedItems(parsed)
+      .map((item) => normaliseItem(item, feed))
+      .filter(Boolean);
+
+    const newCount = await upsertArticles(env, items);
+    await updateFeedMeta(env, feed.id, {
+      etag: response.headers.get("etag"),
+      lastModified: response.headers.get("last-modified"),
+      itemCount: items.length,
+    });
+
+    return { feedId: feed.id, newItems: newCount, error: null };
+  } catch (error) {
+    const message = error.message || String(error);
+    await updateFeedMeta(env, feed.id, { error: message });
+    return { feedId: feed.id, newItems: 0, error: message };
+  }
+}
+
+export async function fetchAllFeeds(env) {
+  const enabledFeeds = feeds.filter((feed) => feed.enabled);
   const results = [];
-  for (let i = 0; i < enabled.length; i += BATCH) {
-    const batchResults = await Promise.all(enabled.slice(i, i + BATCH).map(fetchFeed));
+
+  for (let index = 0; index < enabledFeeds.length; index += FEED_BATCH_SIZE) {
+    const batch = enabledFeeds.slice(index, index + FEED_BATCH_SIZE);
+    const batchResults = await Promise.all(batch.map((feed) => fetchFeed(env, feed)));
     results.push(...batchResults);
   }
 
-  const totalNew = results.reduce((sum, r) => sum + r.newItems, 0);
-  const errors   = results.filter(r => r.error).length;
-  console.log(`[fetch] Refresh complete — ${totalNew} new articles, ${errors} feed errors.`);
+  const totalNew = results.reduce((sum, result) => sum + result.newItems, 0);
+  const errors = results.filter((result) => result.error).length;
 
-  // Scrape full content for any articles not yet scraped
-  // Runs after RSS fetch so it never blocks the feed cycle
-  const unscraped = await getUnscrapedArticles(50);
-  if (unscraped.length > 0) {
-    console.log(`[scrape] Scraping content for ${unscraped.length} articles…`);
-    const scraped = await scrapeNewArticles(unscraped);
-    console.log(`[scrape] Done — ${scraped}/${unscraped.length} articles scraped.`);
-  }
+  const unscraped = await getUnscrapedArticles(env, 50);
+  const scraped = unscraped.length ? await scrapeNewArticles(env, unscraped) : 0;
 
-  await purgeOldArticles();
-  return { totalNew, errors, results };
+  const retentionDays = Number.parseInt(env.RETENTION_DAYS || "30", 10);
+  const purged = await purgeOldArticles(env, retentionDays);
+
+  return {
+    totalNew,
+    errors,
+    scraped,
+    purged,
+    results,
+  };
 }

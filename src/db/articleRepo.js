@@ -1,169 +1,236 @@
-import pool from './pool.js';
+import { all, first, run } from "./d1.js";
 
-const RETENTION_DAYS = parseInt(process.env.RETENTION_DAYS || '30', 10);
+function escapeLike(value) {
+  return String(value).replace(/[\\%_]/g, "\\$&");
+}
 
-export async function upsertArticles(articles) {
-  if (!articles.length) return 0;
-  const client = await pool.connect();
+export async function upsertArticles(env, articles) {
   let newCount = 0;
-  try {
-    await client.query('BEGIN');
-    for (const a of articles) {
-      const res = await client.query(
-        `INSERT INTO articles
-           (feed_id, feed_name, category, guid, title, link, description, author, pub_date, image_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (feed_id, guid) DO NOTHING
-         RETURNING id`,
-        [a.feedId, a.feedName, a.category, a.guid, a.title,
-         a.link, a.description, a.author, a.pubDate, a.imageUrl]
-      );
-      if (res.rowCount > 0) newCount++;
-    }
-    await client.query('COMMIT');
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
+
+  for (const article of articles) {
+    const result = await run(
+      env,
+      `INSERT INTO articles (
+         feed_id,
+         feed_name,
+         category,
+         guid,
+         title,
+         link,
+         description,
+         author,
+         pub_date,
+         image_url,
+         fetched_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(feed_id, guid) DO NOTHING`,
+      [
+        article.feedId,
+        article.feedName,
+        article.category,
+        article.guid,
+        article.title,
+        article.link,
+        article.description,
+        article.author,
+        article.pubDate,
+        article.imageUrl,
+        Date.now(),
+      ],
+    );
+
+    newCount += Number(result.meta?.changes || 0);
   }
+
   return newCount;
 }
 
-/**
- * Returns articles that have not yet been scraped (content_scraped = false
- * and no previous scrape error, or scrape_error IS NOT NULL but scraped_at
- * is older than 24h — allows one retry).
- */
-export async function getUnscrapedArticles(limit = 50) {
-  const { rows } = await pool.query(
-    `SELECT id, link FROM articles
-     WHERE content_scraped = FALSE
+export async function getUnscrapedArticles(env, limit = 50) {
+  return all(
+    env,
+    `SELECT id, link
+     FROM articles
+     WHERE content_scraped = 0
        AND (
          scrape_error IS NULL
-         OR scraped_at < NOW() - INTERVAL '24 hours'
+         OR scraped_at IS NULL
+         OR scraped_at < ?
        )
-     ORDER BY pub_date DESC NULLS LAST
-     LIMIT $1`,
-    [limit]
+     ORDER BY pub_date DESC
+     LIMIT ?`,
+    [Date.now() - 24 * 60 * 60 * 1000, limit],
   );
-  return rows;
 }
 
-/** Store scraped content against an article */
-export async function updateArticleContent(id, { title, byline, content, excerpt, siteName }) {
-  await pool.query(
+export async function updateArticleContent(env, id, { content, excerpt, byline }) {
+  return run(
+    env,
     `UPDATE articles
-     SET content         = $2,
-         content_scraped = TRUE,
-         scrape_error    = NULL,
-         scraped_at      = NOW(),
-         -- Override description with cleaner excerpt if we got one
-         description     = COALESCE($3, description),
-         author          = COALESCE($4, author)
-     WHERE id = $1`,
-    [id, content, excerpt, byline]
+     SET content = ?,
+         content_scraped = 1,
+         scrape_error = NULL,
+         scraped_at = ?,
+         description = COALESCE(?, description),
+         author = COALESCE(?, author)
+     WHERE id = ?`,
+    [content, Date.now(), excerpt, byline, id],
   );
 }
 
-/** Record that scraping was attempted but failed */
-export async function markScrapeAttempted(id, error) {
-  await pool.query(
+export async function markScrapeAttempted(env, id, error) {
+  return run(
+    env,
     `UPDATE articles
-     SET content_scraped = FALSE,
-         scrape_error    = $2,
-         scraped_at      = NOW()
-     WHERE id = $1`,
-    [id, error ? String(error).slice(0, 500) : 'unknown']
+     SET content_scraped = 0,
+         scrape_error = ?,
+         scraped_at = ?
+     WHERE id = ?`,
+    [String(error || "unknown").slice(0, 500), Date.now(), id],
   );
 }
 
-/**
- * Fetch articles for the frontend.
- * Returns content HTML when available so the frontend can render inline.
- * The `search` param must already have ILIKE wildcards escaped by the caller.
- */
-export async function getArticles({ category, feedId, search, limit = 50, offset = 0 }) {
+export async function getArticles(
+  env,
+  { category, feedId, search, limit = 50, offset = 0 },
+) {
   const conditions = [];
-  const params     = [];
-  let   p          = 1;
+  const params = [];
 
-  if (category) { conditions.push(`category = $${p++}`); params.push(category); }
-  if (feedId)   { conditions.push(`feed_id  = $${p++}`); params.push(feedId); }
+  if (category) {
+    conditions.push("category = ?");
+    params.push(category);
+  }
+
+  if (feedId) {
+    conditions.push("feed_id = ?");
+    params.push(feedId);
+  }
+
   if (search) {
-    conditions.push(`(title ILIKE $${p} OR description ILIKE $${p}) ESCAPE '\\'`);
-    params.push(`%${search}%`);
-    p++;
+    const term = `%${escapeLike(search)}%`;
+    conditions.push(
+      `(title LIKE ? ESCAPE '\\'
+        OR COALESCE(description, '') LIKE ? ESCAPE '\\'
+        OR COALESCE(content, '') LIKE ? ESCAPE '\\')`,
+    );
+    params.push(term, term, term);
   }
 
-  const where       = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  const countParams = [...params];
-  params.push(limit, offset);
-
-  const sql = `
-    SELECT id, feed_id, feed_name, category, guid, title, link,
-           description, author, pub_date, image_url,
-           content, content_scraped, fetched_at
-    FROM   articles
-    ${where}
-    ORDER  BY pub_date DESC NULLS LAST
-    LIMIT  $${p} OFFSET $${p + 1}
-  `;
-
-  const [rows, count] = await Promise.all([
-    pool.query(sql, params),
-    pool.query(`SELECT COUNT(*) FROM articles ${where}`, countParams),
-  ]);
-
-  return { articles: rows.rows, total: parseInt(count.rows[0].count, 10) };
-}
-
-export async function getCategorySummary() {
-  const { rows } = await pool.query(`
-    SELECT category, COUNT(*) AS total,
-           MAX(pub_date) AS latest_pub, MAX(fetched_at) AS latest_fetch
-    FROM   articles
-    GROUP  BY category ORDER BY category
-  `);
-  return rows;
-}
-
-export async function purgeOldArticles() {
-  const { rowCount } = await pool.query(
-    `DELETE FROM articles WHERE fetched_at < NOW() - ($1 || ' days')::interval`,
-    [String(RETENTION_DAYS)]
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const rows = await all(
+    env,
+    `SELECT id,
+            feed_id,
+            feed_name,
+            category,
+            guid,
+            title,
+            link,
+            description,
+            author,
+            pub_date,
+            image_url,
+            content,
+            content_scraped,
+            fetched_at
+     FROM articles
+     ${where}
+     ORDER BY pub_date DESC
+     LIMIT ? OFFSET ?`,
+    [...params, limit, offset],
   );
-  if (rowCount > 0) console.log(`[purge] Removed ${rowCount} articles older than ${RETENTION_DAYS} days`);
-  return rowCount;
+  const count = await first(
+    env,
+    `SELECT COUNT(*) AS total
+     FROM articles
+     ${where}`,
+    params,
+  );
+
+  return {
+    articles: rows,
+    total: Number(count?.total || 0),
+  };
 }
 
-export async function updateFeedMeta(feedId, { etag, lastModified, itemCount, error } = {}) {
+export async function getCategorySummary(env) {
+  return all(
+    env,
+    `SELECT category,
+            COUNT(*) AS total,
+            MAX(pub_date) AS latest_pub,
+            MAX(fetched_at) AS latest_fetch
+     FROM articles
+     GROUP BY category
+     ORDER BY category`,
+  );
+}
+
+export async function purgeOldArticles(env, retentionDays) {
+  const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  const result = await run(
+    env,
+    "DELETE FROM articles WHERE fetched_at < ?",
+    [cutoff],
+  );
+  return Number(result.meta?.changes || 0);
+}
+
+export async function updateFeedMeta(
+  env,
+  feedId,
+  { etag, lastModified, itemCount, error } = {},
+) {
   if (error) {
-    await pool.query(
-      `INSERT INTO feed_meta (feed_id, last_fetched, error_count, last_error)
-       VALUES ($1, NOW(), 1, $2)
-       ON CONFLICT (feed_id) DO UPDATE
-         SET last_fetched = NOW(), error_count = feed_meta.error_count + 1, last_error = $2`,
-      [feedId, error]
-    );
-  } else {
-    await pool.query(
-      `INSERT INTO feed_meta (feed_id, last_fetched, last_etag, last_modified, item_count, error_count, last_error)
-       VALUES ($1, NOW(), $2, $3, $4, 0, NULL)
-       ON CONFLICT (feed_id) DO UPDATE
-         SET last_fetched = NOW(), last_etag = $2, last_modified = $3,
-             item_count = $4, error_count = 0, last_error = NULL`,
-      [feedId, etag || null, lastModified || null, itemCount]
+    return run(
+      env,
+      `INSERT INTO feed_meta (
+         feed_id,
+         last_fetched,
+         error_count,
+         last_error
+       )
+       VALUES (?, ?, 1, ?)
+       ON CONFLICT(feed_id) DO UPDATE
+         SET last_fetched = excluded.last_fetched,
+             error_count = feed_meta.error_count + 1,
+             last_error = excluded.last_error`,
+      [feedId, Date.now(), error],
     );
   }
+
+  return run(
+    env,
+    `INSERT INTO feed_meta (
+       feed_id,
+       last_fetched,
+       last_etag,
+       last_modified,
+       item_count,
+       error_count,
+       last_error
+     )
+     VALUES (?, ?, ?, ?, ?, 0, NULL)
+     ON CONFLICT(feed_id) DO UPDATE
+       SET last_fetched = excluded.last_fetched,
+           last_etag = excluded.last_etag,
+           last_modified = excluded.last_modified,
+           item_count = excluded.item_count,
+           error_count = 0,
+           last_error = NULL`,
+    [feedId, Date.now(), etag || null, lastModified || null, itemCount || 0],
+  );
 }
 
-export async function getFeedMeta() {
-  const { rows } = await pool.query('SELECT * FROM feed_meta ORDER BY feed_id');
-  return rows;
+export async function getFeedMeta(env) {
+  return all(env, "SELECT * FROM feed_meta ORDER BY feed_id");
 }
 
-export async function getFeedMetaById(feedId) {
-  const { rows } = await pool.query('SELECT * FROM feed_meta WHERE feed_id = $1', [feedId]);
-  return rows[0] || null;
+export async function getFeedMetaById(env, feedId) {
+  return first(
+    env,
+    "SELECT * FROM feed_meta WHERE feed_id = ?",
+    [feedId],
+  );
 }
