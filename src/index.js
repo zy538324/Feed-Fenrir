@@ -318,7 +318,7 @@ async function handleMfaSetupVerify(request, env, session) {
     );
   }
 
-  if (!verifyToken(mfa.totp_secret, token)) {
+  if (!(await verifyToken(mfa.totp_secret, token))) {
     return json(
       { ok: false, error: "Invalid code. Check your authenticator and try again." },
       401,
@@ -358,7 +358,7 @@ async function handleMfaVerify(request, env, session) {
     return json({ ok: false, error: "MFA is not set up for this account." }, 400);
   }
 
-  if (!verifyToken(mfa.totp_secret, token)) {
+  if (!(await verifyToken(mfa.totp_secret, token))) {
     return json({ ok: false, error: "Invalid code. Try again." }, 401);
   }
 
