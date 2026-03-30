@@ -14,7 +14,12 @@ export function generateSecret(username, appName = "PalmerTech News") {
 }
 
 export async function generateQRDataURL(otpauthUrl) {
-  return qrcode.toDataURL(otpauthUrl, { width: 220, margin: 2 });
+  const svg = await qrcode.toString(otpauthUrl, {
+    type: "svg",
+    width: 220,
+    margin: 2,
+  });
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 export function verifyToken(secret, token) {
