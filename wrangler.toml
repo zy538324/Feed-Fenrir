@@ -6,10 +6,14 @@ compatibility_date = "2026-04-17"
 directory = "frontend/build"
 binding = "ASSETS"
 
+[triggers]
+crons = ["*/15 * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "feed-fenrir"
 database_id = "af44098e-b063-45f7-b73e-fb11c169d358"
 
 [vars]
-BACKEND_ORIGIN = "https://replace-with-your-backend-origin.example"
+REFRESH_INTERVAL_MINUTES = "15"
+CORS_ORIGINS = "*"

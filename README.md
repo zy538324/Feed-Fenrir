@@ -1,33 +1,29 @@
 # Feed-Fenrir
 
-This repository is now wired for a Cloudflare Workers deployment.
+This repository is wired to run frontend and backend together in one Cloudflare Worker deployment.
 
-The Cloudflare Worker serves the React app from the built frontend assets and proxies every request under `/api` to the existing FastAPI backend. That keeps the browser on one origin while leaving the Python service in place.
+The Worker serves the React app from Worker assets and handles API routes under `/api` directly, backed by Cloudflare D1.
 
 ## What Cloudflare handles
 
 - static frontend hosting from `frontend/build`
 - SPA routing fallback for React Router
-- same-origin proxying for `/api`
-- D1 binding exposed as `DB`
+- API backend under `/api`
+- D1 storage through binding `DB`
+- scheduled feed refresh with cron trigger
 
-## What still runs outside Cloudflare
-
-- the FastAPI backend in `backend/`
-- MongoDB for the current server implementation
-
-The current Worker configuration includes the D1 binding you requested, but the application logic still proxies `/api` to FastAPI. If you want the app to use D1 only, the backend endpoints need to be ported into the Worker and rewritten to use `env.DB`.
+The legacy Python backend in `backend/` is no longer required for deployment when using the Worker API.
 
 ## Local setup
 
 1. Install dependencies from the repository root so the frontend workspace is available.
-2. Build the frontend with `npm run build`.
-3. Run the backend on the origin configured in `wrangler.toml`.
-4. Start the Worker locally with `npm run dev:worker`.
+2. Create or confirm the D1 database in Cloudflare: `wrangler d1 create feed-fenrir`.
+3. Apply migrations: `npm run d1:migrate:local` for local or `npm run d1:migrate:remote` for remote.
+4. Set secret: `wrangler secret put JWT_SECRET`.
+5. Build and run the Worker: `npm run dev:worker`.
 
 ## Deploy
 
-1. Replace `BACKEND_ORIGIN` in `wrangler.toml` with the public origin of the FastAPI backend.
-2. Build and deploy with `npm run deploy`.
-
-If you want the entire backend migrated to Cloudflare-native storage and runtime, that is a separate rewrite from this deployment pass.
+1. Apply remote migrations with `npm run d1:migrate:remote`.
+2. Ensure `JWT_SECRET` is set via Wrangler secrets.
+3. Deploy with `npm run deploy`.

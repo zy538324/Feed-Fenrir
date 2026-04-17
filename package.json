@@ -9,6 +9,8 @@
     "build": "npm run build --workspace frontend",
     "deploy": "npm run build && npx wrangler deploy",
     "dev": "npm run start --workspace frontend",
-    "dev:worker": "npm run build && npx wrangler dev"
+    "dev:worker": "npm run build && npx wrangler dev",
+    "d1:migrate:local": "npx wrangler d1 migrations apply feed-fenrir --local",
+    "d1:migrate:remote": "npx wrangler d1 migrations apply feed-fenrir --remote"
   }
 }
