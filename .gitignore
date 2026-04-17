@@ -7,3 +7,12 @@ stderr.log
 DEPLOY.md
 src/auth/users.js
 users.local.json
+-e 
+# Environment and credential files
+.env
+.env.*
+*.env
+credentials.json
+*.pem
+*.key
+.credentials
