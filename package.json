@@ -3,10 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "npm --prefix frontend ci --progress=false && npm --prefix frontend run build",
+    "build": "npm --prefix frontend ci --progress=false --legacy-peer-deps && npm --prefix frontend run build",
     "deploy": "npm run build && npx wrangler deploy",
     "dev": "npm --prefix frontend start",
-    "dev:worker": "npm --prefix frontend ci --progress=false && npm run build && npx wrangler dev",
+    "dev:worker": "npm --prefix frontend ci --progress=false --legacy-peer-deps && npm run build && npx wrangler dev",
     "d1:migrate:local": "npx wrangler d1 migrations apply feed-fenrir --local",
     "d1:migrate:remote": "npx wrangler d1 migrations apply feed-fenrir --remote"
   }
