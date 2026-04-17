@@ -27,7 +27,7 @@ const FEEDS = [
 const CRITICAL_WORDS = ["critical", "rce", "remote code execution", "zero-day", "0-day", "0day", "actively exploited", "wormable", "ransomware"];
 const HIGH_WORDS = ["high severity", "exploit", "vulnerability", "privilege escalation", "patch now", "under attack", "breach"];
 const CVE_RE = /CVE-\d{4}-\d{4,7}/gi;
-const PBKDF2_ITERATIONS = 120000;
+const PBKDF2_ITERATIONS = 100000;
 const ACCESS_TOKEN_MAX_AGE = 3600;
 const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 7;
 
