@@ -9,11 +9,14 @@ The Cloudflare Worker serves the React app from the built frontend assets and pr
 - static frontend hosting from `frontend/build`
 - SPA routing fallback for React Router
 - same-origin proxying for `/api`
+- D1 binding exposed as `DB`
 
 ## What still runs outside Cloudflare
 
 - the FastAPI backend in `backend/`
 - MongoDB for the current server implementation
+
+The current Worker configuration includes the D1 binding you requested, but the application logic still proxies `/api` to FastAPI. If you want the app to use D1 only, the backend endpoints need to be ported into the Worker and rewritten to use `env.DB`.
 
 ## Local setup
 
