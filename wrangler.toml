@@ -1,0 +1,10 @@
+name = "feed-fenrir"
+main = "src/worker.js"
+compatibility_date = "2026-04-17"
+
+[assets]
+directory = "frontend/build"
+binding = "ASSETS"
+
+[vars]
+BACKEND_ORIGIN = "https://replace-with-your-backend-origin.example"

@@ -1,0 +1,14 @@
+{
+  "name": "feed-fenrir",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace frontend",
+    "deploy": "npm run build && npx wrangler deploy",
+    "dev": "npm run start --workspace frontend",
+    "dev:worker": "npm run build && npx wrangler dev"
+  }
+}
