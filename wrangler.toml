@@ -1,4 +1,4 @@
-name = "feed-fenrir"
+name = "feedfenrir"
 main = "src/worker.js"
 compatibility_date = "2026-04-17"
 
