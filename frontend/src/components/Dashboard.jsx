@@ -228,7 +228,7 @@ export default function Dashboard() {
               </span>
               <span className="edition-line" />
             </div>
-            <p className="hero-kicker">Private briefing · Security intelligence desk</p>
+            <p className="hero-kicker">Bespoke Collection of various threat feeds</p>
             <h1 className="serif">Cyber <em>Feed</em></h1>
             <p className="hero-dek">
               A calm front page for vulnerabilities, breaches, detections and
