@@ -45,9 +45,6 @@ FEEDS = [
      "category": "industry"},
 
     # ── Detections & research ─────────────────────────────────────────────
-    {"id": "sans_isc", "name": "SANS Internet Storm Center",
-     "url": "https://isc.sans.edu/rssfeed.xml",
-     "category": "detections"},
     {"id": "unit42", "name": "Palo Alto Unit 42",
      "url": "https://unit42.paloaltonetworks.com/feed/",
      "category": "detections"},
