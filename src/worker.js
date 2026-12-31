@@ -1,3 +1,5 @@
+import { DIGEST_WINDOW_MS, buildDigest, compactKev } from "./digest.js";
+
 const CATEGORY_LABELS = {
   vulnerabilities: "Vulnerabilities",
   threats: "Threats & Breaches",
@@ -26,10 +28,16 @@ const FEEDS = [
 
 const CRITICAL_WORDS = ["critical", "rce", "remote code execution", "zero-day", "0-day", "0day", "actively exploited", "wormable", "ransomware"];
 const HIGH_WORDS = ["high severity", "exploit", "vulnerability", "privilege escalation", "patch now", "under attack", "breach"];
+// Match from the start of a word, so "rce" is not found inside "source" or "Salesforce".
+const CRITICAL_RE = new RegExp(`\\b(?:${CRITICAL_WORDS.join("|")})`);
+const HIGH_RE = new RegExp(`\\b(?:${HIGH_WORDS.join("|")})`);
 const CVE_RE = /CVE-\d{4}-\d{4,7}/gi;
 const PBKDF2_ITERATIONS = 100000;
 const ACCESS_TOKEN_MAX_AGE = 3600;
 const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 7;
+// CISA's own GitHub copy of its Known Exploited Vulnerabilities catalogue
+const KEV_URL = "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json";
+const KEV_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 function isApiRequest(pathname) {
   return pathname === "/api" || pathname.startsWith("/api/");
@@ -194,6 +202,7 @@ async function sha1Hex(input) {
 
 function cleanHtml(s) {
   return String(s || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
@@ -208,8 +217,8 @@ function cleanHtml(s) {
 
 function extractSeverity(title, desc) {
   const text = `${title || ""} ${desc || ""}`.toLowerCase();
-  if (CRITICAL_WORDS.some((w) => text.includes(w))) return "critical";
-  if (HIGH_WORDS.some((w) => text.includes(w))) return "high";
+  if (CRITICAL_RE.test(text)) return "critical";
+  if (HIGH_RE.test(text)) return "high";
   return "";
 }
 
@@ -353,13 +362,17 @@ async function refreshFeeds(env) {
         errors += 1;
       }
 
+      const seen = new Set();
       for (const entry of parsed) {
-        if (!entry.link) continue;
+        if (!entry.link || seen.has(entry.link)) continue;
+        seen.add(entry.link);
         const articleId = await sha1Hex(`${feed.id}|${entry.link}`);
         const severity = extractSeverity(entry.title, entry.description);
         const cves = extractCves(entry.title, entry.description);
-        const insertResult = await env.DB.prepare(
-          "INSERT OR IGNORE INTO articles(id, feed_id, feed_name, category, title, link, description, image_url, pub_date_ms, author, severity, fetched_at_ms) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+        const fetchedAt = Date.now();
+        // A stored story is updated only when the source has changed its text.
+        const saved = await env.DB.prepare(
+          "INSERT INTO articles(id, feed_id, feed_name, category, title, link, description, image_url, pub_date_ms, author, severity, fetched_at_ms) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, severity=excluded.severity WHERE articles.title<>excluded.title OR articles.description<>excluded.description RETURNING fetched_at_ms"
         ).bind(
           articleId,
           feed.id,
@@ -372,11 +385,11 @@ async function refreshFeeds(env) {
           entry.pubDateMs,
           entry.author || "",
           severity || "",
-          Date.now()
-        ).run();
+          fetchedAt
+        ).first();
 
-        if ((insertResult.meta && insertResult.meta.changes) > 0) {
-          newCount += 1;
+        if (saved) {
+          if (saved.fetched_at_ms === fetchedAt) newCount += 1;
           for (const cve of cves) {
             await env.DB.prepare("INSERT OR IGNORE INTO article_cves(article_id, cve) VALUES(?1, ?2)").bind(articleId, cve).run();
           }
@@ -399,6 +412,48 @@ async function refreshFeeds(env) {
   } finally {
     await setState(env, "refresh_lock", { untilMs: 0 });
   }
+}
+
+async function getKev(env, now) {
+  const kev = await getState(env, "kev");
+  if (kev && now - kev.syncedMs < KEV_MAX_AGE_MS) return kev;
+  try {
+    const res = await fetch(KEV_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const fresh = { syncedMs: now, entries: compactKev(await res.json()) };
+    await setState(env, "kev", fresh);
+    return fresh;
+  } catch (e) {
+    // The digest still works from the last copy, or from headlines alone. kev_synced_at shows which.
+    console.error("CISA list not refreshed:", e);
+    return kev;
+  }
+}
+
+async function updateDigest(env) {
+  const now = Date.now();
+  const rows = await env.DB.prepare(
+    `SELECT a.*, (SELECT GROUP_CONCAT(c.cve) FROM article_cves c WHERE c.article_id = a.id) AS cves_csv
+       FROM articles a
+      WHERE a.pub_date_ms >= ?1 OR (a.pub_date_ms IS NULL AND a.fetched_at_ms >= ?1)`
+  ).bind(now - DIGEST_WINDOW_MS).all();
+  const feeds = await env.DB.prepare("SELECT name, item_count, last_error FROM feed_meta").all();
+  const picks = (await getState(env, "digest_picks")) || [];
+
+  const built = buildDigest({
+    articles: rows.results.map((row) => ({ ...mapArticleRow(row), pub_date: row.pub_date_ms || row.fetched_at_ms })),
+    feeds: feeds.results,
+    kev: await getKev(env, now),
+    picks,
+    now
+  });
+  if (built.picks !== picks) await setState(env, "digest_picks", built.picks);
+  await setState(env, "digest", built.digest);
+}
+
+async function refreshAndRank(env) {
+  const { started } = await refreshFeeds(env);
+  if (started) await updateDigest(env);
 }
 
 async function getCurrentUser(request, env) {
@@ -564,6 +619,12 @@ async function listBookmarks(user, env) {
   return json({ articles, ids: articles.map((a) => a.id) });
 }
 
+async function getDigest(env) {
+  const digest = await getState(env, "digest");
+  if (!digest) return json({ detail: "No digest yet. The next feed refresh builds it." }, 503);
+  return json(digest);
+}
+
 async function ensureAuth(request, env) {
   const user = await getCurrentUser(request, env);
   if (!user) return { user: null, response: unauthorized() };
@@ -643,11 +704,20 @@ async function handleApi(request, env, ctx) {
     return json(user);
   }
 
+  // The only story data readable without a login. DIGEST_PUBLIC in wrangler.toml turns that off.
+  if (path === "/api/digest" && request.method === "GET" && env.DIGEST_PUBLIC === "true") {
+    return getDigest(env);
+  }
+
   const auth = await ensureAuth(request, env);
   if (auth.response) return auth.response;
 
+  if (path === "/api/digest" && request.method === "GET") {
+    return getDigest(env);
+  }
+
   if (path === "/api/refresh" && request.method === "POST") {
-    ctx.waitUntil(refreshFeeds(env));
+    ctx.waitUntil(refreshAndRank(env));
     return json({ started: true });
   }
 
@@ -734,6 +804,6 @@ export default {
     }
   },
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(refreshFeeds(env));
+    ctx.waitUntil(refreshAndRank(env));
   }
 };
