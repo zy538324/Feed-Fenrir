@@ -1,8 +1,10 @@
 {
   "name": "feedfenrir",
   "private": true,
+  "type": "module",
   "version": "1.0.0",
   "scripts": {
+    "test": "node --test test/digest.test.mjs",
     "build": "npm --prefix frontend ci --progress=false --legacy-peer-deps && npm --prefix frontend run build",
     "deploy": "npm run build && npx wrangler deploy",
     "dev": "npm --prefix frontend start",

@@ -17,3 +17,5 @@ database_id = "af44098e-b063-45f7-b73e-fb11c169d358"
 [vars]
 REFRESH_INTERVAL_MINUTES = "15"
 CORS_ORIGINS = "*"
+# "true" lets anyone read GET /api/digest (headlines, links, CVEs and scores only). Any other value requires a login.
+DIGEST_PUBLIC = "true"
